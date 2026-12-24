@@ -1,0 +1,96 @@
+# ============================================================
+# THE FOUR TASKS (one per agent)
+# Words in {curly_braces} are filled in at run time by the Flow:
+#   {brief}     = the user's business brief
+#   {plan}      = Head Planner output (JSON)
+#   {evidence}  = Research Agent output (JSON)
+#   {analysis}  = Analyst Agent output (Markdown)
+# NOTE: do not write other curly braces in this file, CrewAI would
+# treat them as variables.
+# ============================================================
+
+planning_task:
+  description: >
+    Business brief: {brief}
+
+    Turn this brief into a research plan with exactly 4 tasks:
+    T001 Market Research, T002 Customer Research,
+    T003 Competitor Research (same questions for every competitor),
+    T004 Opportunity Analysis.
+    T001 to T003 are for "Research Agent" (3 searchable questions each).
+    T004 is for "Analyst Agent" and depends on T001, T002 and T003.
+    Do not invent facts and do not do the research yourself.
+  expected_output: >
+    A research plan with the objective, the competitors and 4 tasks. Each task
+    has task_id, agent, objective, competitors, questions, expected_output and
+    dependencies.
+
+research_task:
+  description: >
+    Original brief: {brief}
+
+    Research plan from the Head Planner: {plan}
+
+    STEP 1: Your required questions are all questions in tasks where agent is
+    "Research Agent".
+    STEP 2: Use the research tool 6 to 8 times so that every required question is
+    covered (market size and growth, employability or placement trends, customer
+    pain points, how customers prepare and what they pay, competitor pricing and
+    features on their own sites, competitor marketing). Prefer company sites,
+    government data, research firms and major news. Avoid Reddit, YouTube,
+    Facebook, LinkedIn posts, Quora and blogs unless nothing else exists.
+    STEP 3: For EACH required question write 1 or 2 evidence items. One evidence
+    item uses one source only, and the finding contains only what that source's
+    snippet says. Copy the question text exactly. Copy the exact link and
+    accessed_at from the tool result. Never invent URLs, numbers or prices.
+    source_type is "primary" for the company's own site or government,
+    "top-tier" for a research firm, industry body or major news, and
+    "secondary" for everything else. If nothing answers a question, still add an
+    item with finding "Evidence insufficient" and an empty url.
+    STEP 4: Check that every required question has at least one item.
+  expected_output: >
+    A list of evidence items (evidence_id E001, E002 ..., task_id, question,
+    finding, snippet, source_title, url, accessed_at, source_type) and a list of
+    unanswered questions.
+
+analysis_task:
+  description: >
+    Original brief: {brief}
+
+    Evidence from the Research Agent: {evidence}
+
+    Use ONLY this evidence. Do not search and do not invent facts. Put an
+    evidence ID in brackets next to every fact, for example [E003]. Mark anything
+    without evidence as (assumption).
+    Produce in Markdown:
+    1. Competitor comparison table (target customers, delivery model, features,
+       marketing, review sentiment)
+    2. Pricing matrix (competitor, programme, price, evidence ID)
+    3. SWOT for the new product
+    4. 4P analysis
+    5. 7P analysis (4P plus People, Process, Physical evidence)
+    6. Market gaps and opportunities (this is task T004)
+    7. Evidence gaps
+  expected_output: >
+    A Markdown market and competitor analysis with all 7 sections and evidence IDs.
+
+strategy_task:
+  description: >
+    Original brief: {brief}
+
+    Analysis from the Analyst Agent: {analysis}
+
+    Write a go-to-market plan in Markdown:
+    1. Executive summary
+    2. Ideal Customer Profiles (2 or 3)
+    3. Value proposition
+    4. Positioning and key messaging per ICP
+    5. Pricing approach (with assumptions)
+    6. Channels (acquisition and marketing)
+    7. Launch plan: MVP, Pilot, Beta, Scale with a timeline
+    8. Success metrics (KPIs)
+    9. Risks and mitigations
+    Keep evidence IDs next to facts. Label recommendations and assumptions.
+    Never present a guessed price as a fact.
+  expected_output: >
+    A complete Markdown GTM plan with all 9 sections.

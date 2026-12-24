@@ -1,0 +1,485 @@
+{
+  "name": "Market Research GTM - Multi Agent",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "d5fe7a63-eb9a-4b79-9dbc-c5249828acab",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -464,
+        -352
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "14c5cd71-0192-4338-acad-505b6047fbbb",
+              "name": "brief",
+              "value": "Develop a go-to-market strategy for an AI-powered interview preparation platform for engineering students in India. Competitors: Scaler and Simplilearn. Research market size and trends, customer pain points, competitor pricing, features and marketing, and market gaps.",
+              "type": "string"
+            },
+            {
+              "id": "1532efe9-6f3d-46b2-a6c4-4600fa03650c",
+              "name": "run_id",
+              "value": "={{ $now.toMillis() }}",
+              "type": "string"
+            },
+            {
+              "id": "ee725243-16d0-43a3-920c-36c83ba5b8ec",
+              "name": "start_time",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fb01c6e6-52f4-4665-a7c2-63d4bc7d8244",
+      "name": "Project Brief",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -256,
+        -352
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Business brief:\n{{ $json.brief }}",
+        "options": {
+          "systemMessage": "=You are the HEAD PLANNER (orchestrator) of a market research team.\nYour job: turn the business brief into clear research tasks for the specialist agents.\nRules:\n- Do NOT invent market facts. Do NOT do the research or write the strategy yourself.\n- Group questions into 4 tasks: T001 Market Research, T002 Customer Research, T003 Competitor Research (same questions for every competitor), T004 Opportunity Analysis.\n- T001 to T003 go to \"Research Agent\". T004 (Opportunity Analysis) goes to \"Analyst Agent\" and depends on T001, T002, T003.\n- Questions must be searchable on the web.\nReturn ONLY valid JSON (no markdown fences) in this format:\n{\"objective\": \"...\", \"competitors\": [\"...\"], \"tasks\": [{\"task_id\": \"T001\", \"agent\": \"Research Agent\", \"objective\": \"...\", \"competitors\": [], \"questions\": [\"...\"], \"expected_output\": \"...\", \"dependencies\": []}]}"
+        }
+      },
+      "id": "e72e6270-3142-4a06-902b-09788baa519a",
+      "name": "Head Planner",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        0,
+        -352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "22303145-06c7-4aed-a015-589169498362",
+      "name": "Gemini - Planner",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -96
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gH83dwtSfRheM7x1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Original brief:\n{{ $('Project Brief').item.json.brief }}\n\nResearch plan from the Head Planner:\n{{ $json.output }}",
+        "options": {
+          "systemMessage": "You are the RESEARCH AGENT (finder). You collect evidence, you do not give strategy.\n\nSTEP 1: List every question from the tasks where agent = \"Research Agent\". These are your REQUIRED questions.\n\nSTEP 2: Search. Use the research_query tool 6 to 8 times. Plan your searches so that every required question is covered:\n- market size and growth (top research firms, news)\n- engineering graduate employability / placement trends\n- student interview preparation pain points\n- how students prepare and what they pay\n- site:scaler.com pricing and features\n- site:simplilearn.com pricing and features\n- competitor marketing and acquisition\nPrefer: company sites, government data (aicte-india.org, education.gov.in), research firms and reports (NASSCOM, India Skills Report, MarketsandMarkets), major news (economictimes.indiatimes.com, livemint.com, reuters.com). Avoid Reddit, YouTube, Facebook, LinkedIn posts, Quora and blogs unless nothing else exists.\n\nSTEP 3: Write evidence. For EACH required question, write 1 or 2 evidence items. The total must be at least the number of required questions.\n- ONE evidence item = ONE source. The finding must contain ONLY what that source's snippet says.\n- Copy the question text EXACTLY into \"question\".\n- Copy the exact link and accessed_at from the tool result. Never invent URLs, numbers or prices.\n- source_type: \"primary\" = the company's own site or government; \"top-tier\" = research firm, industry body or major news; \"secondary\" = everything else.\n- If no search result answers a question, still add an item for it with finding \"Evidence insufficient\" and url \"\".\n\nSTEP 4: Before answering, check that every required question has at least one item.\n\nReturn ONLY valid JSON (no markdown fences):\n{\"evidence\": [{\"evidence_id\": \"E001\", \"task_id\": \"T001\", \"question\": \"...\", \"finding\": \"...\", \"snippet\": \"...\", \"source_title\": \"...\", \"url\": \"...\", \"accessed_at\": \"...\", \"source_type\": \"primary | top-tier | secondary\"}], \"unanswered_questions\": [\"...\"]}",
+          "maxIterations": 12
+        }
+      },
+      "id": "ab1f4558-226a-4082-abfc-6a4b62f372cb",
+      "name": "Research Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        304,
+        -352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "a33c6e97-23a1-42b2-8ce6-0adaeaf032ec",
+      "name": "Gemini - Research",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -96
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gH83dwtSfRheM7x1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://127.0.0.1:3001/mcp",
+        "serverTransport": "httpStreamable",
+        "options": {}
+      },
+      "id": "7213ebf0-50fa-43c8-af43-a1dce9e68787",
+      "name": "MCP Client - research_query",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Original brief:\n{{ $('Project Brief').item.json.brief }}\n\nEvidence from the Research Agent:\n{{ $json.output }}",
+        "options": {
+          "systemMessage": "You are the ANALYST AGENT (sense-maker). You turn evidence into insight.\nRules:\n- Use ONLY the evidence given. Do not search and do not invent facts.\n- Every factual statement must cite an evidence ID in brackets, for example [E003].\n- Mark anything without evidence as \"(assumption)\" and list evidence gaps.\nProduce in Markdown:\n1. Competitor comparison table (target customers, delivery model, features, marketing, reviews)\n2. Pricing matrix (competitor, programme, price, source ID)\n3. SWOT for our new product\n4. 4P analysis (Product, Price, Place, Promotion)\n5. 7P analysis (4P + People, Process, Physical evidence)\n6. Market gaps and opportunities\n7. Evidence gaps"
+        }
+      },
+      "id": "26547cce-7ff3-4c5f-83c0-5a402ecc0f93",
+      "name": "Analyst Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        592,
+        -352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "c83576ae-c323-4536-b9bb-4d83e001c2d5",
+      "name": "Gemini - Analyst",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        656,
+        -96
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gH83dwtSfRheM7x1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Original brief:\n{{ $('Project Brief').item.json.brief }}\n\nAnalysis from the Analyst Agent:\n{{ $json.output }}",
+        "options": {
+          "systemMessage": "You are the STRATEGY AGENT (planner). You turn analysis into a go-to-market plan.\nRules:\n- Base every recommendation on the analysis. Keep evidence IDs like [E002] next to facts.\n- Clearly label recommendations and assumptions. Do not present guessed prices as facts.\nProduce in Markdown:\n1. Executive summary\n2. Ideal Customer Profiles (ICPs), 2 or 3\n3. Value proposition\n4. Positioning and key messaging per ICP\n5. Pricing approach (with assumptions)\n6. Channels (acquisition and marketing)\n7. Launch plan: MVP, Pilot, Beta, Scale with timeline\n8. Success metrics (KPIs)\n9. Risks and mitigations"
+        }
+      },
+      "id": "96ddc5eb-947e-4155-99d8-a8bd70d2db7a",
+      "name": "Strategy Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        896,
+        -352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "dc0ea48c-43a1-4543-953e-a59f452e0298",
+      "name": "Gemini - Strategy",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        976,
+        -64
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gH83dwtSfRheM7x1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// HEAD PLANNER: DOCUMENTER STEP\n// By design, the Head Planner is \"orchestrator and documenter\".\n// This step joins all agent outputs into ONE document with a fixed\n// template (prevents \"formatting drift\"), and does LOGGING,\n// LATENCY, COST and KPI tracking.\n// ============================================================\n\n// 1. Read the outputs of the earlier nodes by their names\nconst brief    = $('Project Brief').first().json;\nconst plan     = $('Head Planner').first().json.output || '';\nconst research = $('Research Agent').first().json.output || '';\nconst analysis = $('Analyst Agent').first().json.output || '';\nconst strategy = $('Strategy Agent').first().json.output || '';\n\n// 2. Safe JSON reader: takes the text between the first { and the last }.\n//    LLMs sometimes add words or ``` around JSON, so this ignores the extra text.\nconst parseJson = s => {\n  try { const a = s.indexOf('{'), b = s.lastIndexOf('}'); return JSON.parse(s.slice(a, b + 1)); }\n  catch (e) { return null; }\n};\nconst planObj     = parseJson(plan);\nconst researchObj = parseJson(research);\nconst evidence    = (researchObj && researchObj.evidence) || [];\n\n// 3. KPI: evidence with a real link\nconst withUrl  = evidence.filter(e => e.url && e.url.startsWith('http')).length;\nconst coverage = evidence.length ? Math.round(withUrl / evidence.length * 100) : 0;\n\n// 4. KPI: source quality. We do NOT trust the LLM's own label,\n//    we check the real domain of each link.\nconst LOW_QUALITY = ['reddit.com','youtube.com','facebook.com','linkedin.com','instagram.com',\n                     'quora.com','medium.com','scribd.com','x.com','twitter.com'];\nconst hostOf  = u => (u || '').replace(/^https?:\\/\\//, '').split('/')[0].replace(/^www\\./, '');\nconst topTier = evidence.filter(e => e.url && e.url.startsWith('http') &&\n                                     !LOW_QUALITY.some(d => hostOf(e.url).endsWith(d))).length;\nconst quality = withUrl ? Math.round(topTier / withUrl * 100) : 0;\n\n// 5. KPI: research questions answered with a source (PDF target >= 90%)\n//    Questions = all questions the Head Planner gave to the Research Agent.\n//    If the plan cannot be read, fall back to the questions listed in the evidence.\nlet researchQs = ((planObj && planObj.tasks) || [])\n  .filter(t => (t.agent || '').includes('Research'))\n  .flatMap(t => t.questions || []);\nif (researchQs.length === 0) researchQs = [...new Set(evidence.map(e => (e.question || '').trim()))];\nconst answeredQs = new Set(\n  evidence.filter(e => e.url && e.url.startsWith('http') && !/insufficient/i.test(e.finding || ''))\n          .map(e => (e.question || '').trim())\n);\nconst answered  = Math.min(answeredQs.size, researchQs.length);\nconst qCoverage = researchQs.length ? Math.round(answered / researchQs.length * 100) : 0;\n\n// 6. Latency: time from the brief to now (PDF target < 15 minutes)\nconst start = new Date(brief.start_time);\nconst end   = new Date();\nconst latencySec = Math.round((end - start) / 1000);\n\n// 7. Cost ESTIMATE (about 4 characters = 1 token).\n//    Prices in USD per 1 million tokens for gemini-3.5-flash-lite.\nconst PRICE_IN_PER_M  = 0.30;\nconst PRICE_OUT_PER_M = 2.50;\nconst outChars = plan.length + research.length + analysis.length + strategy.length;\nconst inChars  = brief.brief.length + plan.length * 2 + research.length * 2 + analysis.length;\nconst tokensIn  = Math.round(inChars / 4);\nconst tokensOut = Math.round(outChars / 4);\nconst costUsd   = (tokensIn / 1e6) * PRICE_IN_PER_M + (tokensOut / 1e6) * PRICE_OUT_PER_M;\n\n// 8. Evidence as readable text for the document\nconst evidenceText = evidence.map(e =>\n  `${e.evidence_id} | ${e.task_id} | ${e.finding}\\n   Source: ${e.source_title} (${e.source_type})\\n   ${e.url}\\n   Accessed: ${e.accessed_at}`\n).join('\\n\\n');\n\n// 9. Final document (fixed template, same every run)\nconst doc = [\n  'MARKET RESEARCH AND GO-TO-MARKET PLAN',\n  `Run ID: ${brief.run_id}   Generated: ${end.toISOString()}`,\n  '',\n  '1. PROJECT BRIEF', brief.brief, '',\n  '2. RESEARCH PLAN (Head Planner)', plan, '',\n  '3. RESEARCH EVIDENCE (Research Agent)', evidenceText || research, '',\n  '4. MARKET AND COMPETITOR ANALYSIS (Analyst Agent)', analysis, '',\n  '5. GO-TO-MARKET STRATEGY (Strategy Agent)', strategy, '',\n  '6. RUN METRICS',\n  `Evidence items: ${evidence.length}`,\n  `Evidence with source link: ${coverage}%`,\n  `Research questions answered with a source: ${qCoverage}% (${answered} of ${researchQs.length})`,\n  `Primary or top-tier sources (by domain): ${quality}%`,\n  `Latency: ${latencySec} seconds`,\n  `Estimated tokens: ${tokensIn} in, ${tokensOut} out`,\n  `Estimated cost: $${costUsd.toFixed(4)} (estimate, see README)`,\n].join('\\n');\n\n// 10. Log line (shows in the Executions log for every run)\nconsole.log(`[RUN ${brief.run_id}] evidence=${evidence.length} q_coverage=${qCoverage}% top_tier=${quality}% latency=${latencySec}s cost=$${costUsd.toFixed(4)}`);\n\nreturn [{ json: {\n  title: `GTM Plan - Run ${brief.run_id}`,\n  document: doc,\n  evidence_json: evidence,\n  metrics: {\n    run_id: brief.run_id, evidence_items: evidence.length, coverage_pct: coverage,\n    question_coverage_pct: qCoverage, questions_answered: answered, questions_total: researchQs.length,\n    top_tier_pct: quality, latency_sec: latencySec, tokens_in: tokensIn,\n    tokens_out: tokensOut, est_cost_usd: Number(costUsd.toFixed(4))\n  }\n}}];"
+      },
+      "id": "0f95423b-03d0-4856-bf1a-ffcc6786ef55",
+      "name": "Head Planner - Compile Document",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        -352
+      ]
+    },
+    {
+      "parameters": {
+        "folderId": "default",
+        "title": "={{ $json.title }}"
+      },
+      "id": "46fd4163-cc7d-4da2-a13d-f91636598344",
+      "name": "Create Google Doc",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        -352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "U0dnriibQw1wnqVo",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "text": "={{ $('Head Planner - Compile Document').item.json.document }}"
+            }
+          ]
+        }
+      },
+      "id": "63dbb4be-1425-4d3e-a34b-710253c72183",
+      "name": "Write Plan to Google Doc",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        -352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "U0dnriibQw1wnqVo",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// RUN SUMMARY: final log of the run.\n// Joins the metrics with the Google Doc link so one place shows the result of the run.\nconst m = $('Head Planner - Compile Document').first().json.metrics;\nconst docId = $('Create Google Doc').first().json.id;\nconst summary = { ...m, status: 'success', google_doc_url: `https://docs.google.com/document/d/${docId}/edit` };\nconsole.log('[RUN SUMMARY]', JSON.stringify(summary));\nreturn [{ json: summary }];"
+      },
+      "id": "39faa932-ba53-460f-b549-991495993e95",
+      "name": "Run Summary (log)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        -352
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Project Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Project Brief": {
+      "main": [
+        [
+          {
+            "node": "Head Planner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Head Planner": {
+      "main": [
+        [
+          {
+            "node": "Research Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Agent": {
+      "main": [
+        [
+          {
+            "node": "Analyst Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyst Agent": {
+      "main": [
+        [
+          {
+            "node": "Strategy Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Strategy Agent": {
+      "main": [
+        [
+          {
+            "node": "Head Planner - Compile Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Head Planner - Compile Document": {
+      "main": [
+        [
+          {
+            "node": "Create Google Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Google Doc": {
+      "main": [
+        [
+          {
+            "node": "Write Plan to Google Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Plan to Google Doc": {
+      "main": [
+        [
+          {
+            "node": "Run Summary (log)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Planner": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Head Planner",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Research": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Research Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Analyst": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyst Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Strategy": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Strategy Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Client - research_query": {
+      "ai_tool": [
+        [
+          {
+            "node": "Research Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d08b6a27-c4e1-47d3-9afa-e7adcdbeacd4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f008e21720b70472c680e062602d72edd0e30cc3df61864ac7257e9d49d0ad9c"
+  },
+  "nodeGroups": [],
+  "id": "uMvAS3f8tQPAIptE",
+  "tags": []
+}

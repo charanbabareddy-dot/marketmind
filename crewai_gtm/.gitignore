@@ -1,0 +1,9 @@
+# secrets: never commit these
+.env
+credentials.json
+token.json
+# python
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
